@@ -9,17 +9,10 @@
 program Hello;
 
 {$m 1024}
-{$ifndef SYS_ZXNEXT}
-  {$error ZX Spectrum Next required.}
-{$endif}
 
-
-  procedure SetUpIRQs; register; external 'SetUpIRQs';
-  procedure WaitVBlank; register; external 'WaitVBlank';
-  procedure memset(X : Pointer; v : byte; size: Integer); register; external 'memset';
-  procedure memcpy(src : Pointer; dest : Pointer; size: Integer); register; external 'memcpy';
-  procedure ReadKeyboard; register; external 'ReadKeyboard';
-  procedure DebugPrint(src : string); external 'DebugPrint';
+{$I graph.pas}
+{$I joystick.pas}
+{$I sysutils.pas}
 
 type
     eState = (State_InitFrontEnd, State_FrontEnd, State_QuitFrontEnd, State_InitGame,State_Game,State_QuitGame );
@@ -83,14 +76,14 @@ const
 
 
 var 
-  gScreen   : array[0..31,0..39] of byte absolute $6800;    // Hardware Screen mapped to a variable directly
-  gTiles    : array[0..1024] of byte absolute $7000;        // Hardware tile data mapped to a variable directly
-  gKeys     : array[0..287] of byte absolute 'Keys';        // Keyboard pressed
+  gScreen   : array[0..31,0..39] of byte;                   // Tilemap screen buffer
+  gKeys     : array[0..39] of byte;                         // Keyboard pressed
 
   gStartLevel : byte;                                       // starting game level  
   gGameState : eState;                                      // Main loop game state
 
 
+  {$I Kernal.pas}         //  PASTA/84 Kernal Layer
   {$I Utils.pas}          //  Common Utilities
   {$I FrontEnd.pas}       //  Front End Code
   {$I Game.pas}           //  Game Code
@@ -148,8 +141,6 @@ begin
   end;
 
 
-    // ASM needs to be included last, so org addresses can move about for the IRQ vector
-    {$l kernal.asm}
 end.
 
 

@@ -1,5 +1,11 @@
-tetristmp.bin
-tetristmp.bin.map
-tetris.z80
-tetris.lst
-tetris.bin
+*.i4g
+*.i4o
+*.nex
+*.prg
+*.bin
+*.com
+*.tap
+*.tos
+*.ir4b
+tetris
+AGENTS.md

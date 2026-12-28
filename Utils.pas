@@ -9,10 +9,6 @@
 //
 // ****************************************************************************************************************
 
-var
- 	gTileData : array[0..1439] of byte absolute 'Tiles';      // tile graphics
- 	gTilePal : array[0..511] of byte absolute 'TilePalette';  // tile palette	
-
 // *********************************************************************************************************
 //	Set Game State
 // *********************************************************************************************************
@@ -27,7 +23,9 @@ end;
 // *********************************************************************************************************
 procedure CLS;
 begin
-	memset(Ptr(Addr(gScreen)),0,40*32);
+  FillChar(gScreen, SizeOf(gScreen), 0);
+  TextBackground(gTileColors[0]);
+  ClrScr;
 end;
 
 // *********************************************************************************************************
@@ -55,9 +53,12 @@ begin
         i:=(ord(ch)-ord('A'))+19;          // Letters start at 18
       end
     else
+    if ch='-' then
+      i:=45
+    else
       i:=0;                                // space or unknown
 
-    gScreen[y,x]:=i;
+    SetTile(x,y,i);
     Inc(x);
 
   end;
@@ -89,9 +90,12 @@ begin
         i:=(ord(ch)-ord('A'))+19;          // Letters start at 18
       end
     else
+    if ch='-' then
+      i:=45
+    else
       i:=0;                                // space or unknown
 
-    gScreen[y,x]:=i;
+    SetTile(x,y,i);
     Dec(x);
 
   end;
@@ -102,30 +106,23 @@ end;
 //	Create out tileset, and setup the palette
 // *********************************************************************************************************
 procedure CreateTiles;
-var
-  i : Integer;
 begin
-  // Copy over all 45 tiles, 32 bytes each - first one is blank
-  memcpy(Ptr(Addr(gTileData)), Ptr(Addr(gTiles)), 1440);
+  OpenGraph(256, 192, 256);
+  gTileW := TextWidth('A');
+  gTileH := TextHeight('A');
+  if gTileW < 1 then gTileW := 1;
+  if gTileH < 1 then gTileH := 1;
 
-
-  // setup the palette
-  SetNextReg($43,$30);         // select the first tilemap
-  SetNextReg($40,$00);         // set the first index (0)
-
-  // Loop over the whole 256 colours (we only use 16 really but...)
-  i:=0;
-  while i<512 do
-  begin
-    SetNextReg($44,gTilePal[i]);
-    SetNextReg($44,gTilePal[i+1] and 1);
-    Inc(i,2);
-  end;
-
-
-  // Setup the Tilemap itself
-  SetNextReg($6b,$A1);      // %10100001	(enable | Eliminate Attribute | Force Tilemap on top of ULA)
-  SetNextReg($6e,$28);      // Set Tilemap base address to $6800
-  SetNextReg($6F,$30);      // Set Tile definition address to $7000
-  SetNextReg($4c,$01);      // set pink as transparent 
+  // Match tiles.pal RGB333 colors
+  gTileColors[0] := RGBToColor(0, 0, 0);
+  gTileColors[1] := RGBToColor(255, 0, 255);
+  gTileColors[2] := RGBToColor(255, 255, 0);
+  gTileColors[3] := RGBToColor(109, 255, 255);
+  gTileColors[4] := RGBToColor(255, 36, 36);
+  gTileColors[5] := RGBToColor(0, 255, 0);
+  gTileColors[6] := RGBToColor(255, 145, 109);
+  gTileColors[7] := RGBToColor(255, 182, 182);
+  gTileColors[8] := RGBToColor(145, 109, 182);
+  gTextColor := RGBToColor(255, 218, 0);
+  Border(gTileColors[0]);
 end;

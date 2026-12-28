@@ -12,10 +12,20 @@
 type
 	tBLOCK_ARRAY = array [0..15] of byte;				// Type for passing blocks into fuctions
 
+const
+	gBlocks : array[0..111] of byte = (
+		0,0,0,0, 0,3,3,0, 0,3,3,0, 0,0,0,0,
+		0,2,0,0, 0,2,2,0, 0,2,0,0, 0,0,0,0,
+		0,0,4,0, 0,0,4,0, 0,4,4,0, 0,0,0,0,
+		0,5,0,0, 0,5,0,0, 0,5,0,0, 0,5,0,0,
+		0,6,0,0, 0,6,0,0, 0,6,6,0, 0,0,0,0,
+		0,0,0,0, 0,7,7,0, 7,7,0,0, 0,0,0,0,
+		0,0,0,0, 7,7,0,0, 0,7,7,0, 0,0,0,0
+	);
+
 var
  	gCompleteLines : array[0..MAPY] of byte;                  	// Mark complete lines	
  	gMap : array[0..MAPY,0..MAPX] of byte;                    	// Tetris level "Map"
- 	gBlocks : array[0..62] of byte absolute 'TetrisBlocks';   	// All dropping blocks
  	
  	gBlock :  tBLOCK_ARRAY;                                   	// the block we're dropping (y)
  	gRotBlock :  tBLOCK_ARRAY;                                	// rotate block	
@@ -67,7 +77,7 @@ procedure  DrawPlayArea;
   var x,y:byte;
       c:byte;
 begin
-	memset(Ptr(Addr(gMap[0])),0, ((MAPX+1)*(MAPY+1)) );     // clear map
+	FillChar(gMap, SizeOf(gMap), 0);                        // clear map
 
 
 	// Draw border sides
@@ -76,15 +86,15 @@ begin
 	begin
 		gMap[y,0]:=c;
 		gMap[y,(MAPX)]:=c;
-		gScreen[y,0]:=c;
-		gScreen[y,MAPX]:=c;
+		SetTile(0,y,c);
+		SetTile(MAPX,y,c);
 	end;
 
 	// Draw bottom border 
 	for x:=0 to MAPX do
 	begin
 		gMap[MAPY,x]:=c;
-		gScreen[MAPY,x]:=c;
+		SetTile(x,MAPY,c);
 	end;
 end;
 
@@ -239,28 +249,28 @@ end;
 // *********************************************************************************************************
 procedure ClearBlock(X,Y : Byte);
 begin
-  if gBlock[0]>0 then gScreen[Y,X]:=0;
-  if gBlock[1]>0 then gScreen[Y,X+1]:=0;
-  if gBlock[2]>0 then gScreen[Y,X+2]:=0;
-  if gBlock[3]>0 then gScreen[Y,X+3]:=0;
+  if gBlock[0]>0 then SetTile(X,Y,0);
+  if gBlock[1]>0 then SetTile(X+1,Y,0);
+  if gBlock[2]>0 then SetTile(X+2,Y,0);
+  if gBlock[3]>0 then SetTile(X+3,Y,0);
 
   Inc(Y);
-  if gBlock[4]>0 then gScreen[Y,X]:=0;
-  if gBlock[5]>0 then gScreen[Y,X+1]:=0;
-  if gBlock[6]>0 then gScreen[Y,X+2]:=0;
-  if gBlock[7]>0 then gScreen[Y,X+3]:=0;
+  if gBlock[4]>0 then SetTile(X,Y,0);
+  if gBlock[5]>0 then SetTile(X+1,Y,0);
+  if gBlock[6]>0 then SetTile(X+2,Y,0);
+  if gBlock[7]>0 then SetTile(X+3,Y,0);
 
   Inc(Y);
-  if gBlock[8]>0 then gScreen[Y,X]:=0;
-  if gBlock[9]>0 then gScreen[Y,X+1]:=0;
-  if gBlock[10]>0 then gScreen[Y,X+2]:=0;
-  if gBlock[11]>0 then gScreen[Y,X+3]:=0;
+  if gBlock[8]>0 then SetTile(X,Y,0);
+  if gBlock[9]>0 then SetTile(X+1,Y,0);
+  if gBlock[10]>0 then SetTile(X+2,Y,0);
+  if gBlock[11]>0 then SetTile(X+3,Y,0);
 
   Inc(Y);
-  if gBlock[12]>0 then gScreen[Y,X]:=0;
-  if gBlock[13]>0 then gScreen[Y,X+1]:=0;
-  if gBlock[14]>0 then gScreen[Y,X+2]:=0;
-  if gBlock[15]>0 then gScreen[Y,X+3]:=0;
+  if gBlock[12]>0 then SetTile(X,Y,0);
+  if gBlock[13]>0 then SetTile(X+1,Y,0);
+  if gBlock[14]>0 then SetTile(X+2,Y,0);
+  if gBlock[15]>0 then SetTile(X+3,Y,0);
 end;
 
 // *********************************************************************************************************
@@ -270,28 +280,28 @@ end;
 // *********************************************************************************************************
 procedure DrawBlock(X,Y : Byte);
 begin
-  if gBlock[0]>0 then gScreen[Y,X]:=gBlock[0];
-  if gBlock[1]>0 then gScreen[Y,X+1]:=gBlock[1];
-  if gBlock[2]>0 then gScreen[Y,X+2]:=gBlock[2];
-  if gBlock[3]>0 then gScreen[Y,X+3]:=gBlock[3];
+  if gBlock[0]>0 then SetTile(X,Y,gBlock[0]);
+  if gBlock[1]>0 then SetTile(X+1,Y,gBlock[1]);
+  if gBlock[2]>0 then SetTile(X+2,Y,gBlock[2]);
+  if gBlock[3]>0 then SetTile(X+3,Y,gBlock[3]);
 
   Inc(Y);
-  if gBlock[4]>0 then gScreen[Y,X]:=gBlock[4];
-  if gBlock[5]>0 then gScreen[Y,X+1]:=gBlock[5];
-  if gBlock[6]>0 then gScreen[Y,X+2]:=gBlock[6];
-  if gBlock[7]>0 then gScreen[Y,X+3]:=gBlock[7];
+  if gBlock[4]>0 then SetTile(X,Y,gBlock[4]);
+  if gBlock[5]>0 then SetTile(X+1,Y,gBlock[5]);
+  if gBlock[6]>0 then SetTile(X+2,Y,gBlock[6]);
+  if gBlock[7]>0 then SetTile(X+3,Y,gBlock[7]);
 
   Inc(Y);
-  if gBlock[8]>0 then gScreen[Y,X]:=gBlock[8];
-  if gBlock[9]>0 then gScreen[Y,X+1]:=gBlock[9];
-  if gBlock[10]>0 then gScreen[Y,X+2]:=gBlock[10];
-  if gBlock[11]>0 then gScreen[Y,X+3]:=gBlock[11];
+  if gBlock[8]>0 then SetTile(X,Y,gBlock[8]);
+  if gBlock[9]>0 then SetTile(X+1,Y,gBlock[9]);
+  if gBlock[10]>0 then SetTile(X+2,Y,gBlock[10]);
+  if gBlock[11]>0 then SetTile(X+3,Y,gBlock[11]);
 
   Inc(Y);
-  if gBlock[12]>0 then gScreen[Y,X]:=gBlock[12];
-  if gBlock[13]>0 then gScreen[Y,X+1]:=gBlock[13];
-  if gBlock[14]>0 then gScreen[Y,X+2]:=gBlock[14];
-  if gBlock[15]>0 then gScreen[Y,X+3]:=gBlock[15];
+  if gBlock[12]>0 then SetTile(X,Y,gBlock[12]);
+  if gBlock[13]>0 then SetTile(X+1,Y,gBlock[13]);
+  if gBlock[14]>0 then SetTile(X+2,Y,gBlock[14]);
+  if gBlock[15]>0 then SetTile(X+3,Y,gBlock[15]);
 end;
 
 
@@ -493,7 +503,7 @@ begin
                 for x:=1 to (MAPX-1) do
                 begin
                   gMap[y,x]:=3;
-                  gScreen[y,x]:=3;
+                  SetTile(x,y,3);
                 end;
             end;
         end
@@ -523,7 +533,7 @@ begin
                     for y:=(line-1) downto 0 do
                       begin
                         gMap[y+1,x]:=gMap[y,x];
-                        gScreen[y+1,x]:=gScreen[y,x];
+                        SetTile(x,y+1,gScreen[y,x]);
                       end;
                 end;
 
@@ -542,7 +552,7 @@ begin
     for x:=1 to  (MAPX-1) do
     begin
       gMap[0,x]:=0;
-      gScreen[0,x]:=0;
+      SetTile(x,0,0);
     end;
 
 end;
@@ -599,7 +609,7 @@ begin
         begin
             for x:=1 to MAPX-1 do
             begin
-                gScreen[y,x]:=6;
+                SetTile(x,y,6);
             end;
         end;
       end;
@@ -615,7 +625,7 @@ begin
         begin
             for x:=1 to MAPX-1 do
             begin
-                gScreen[y,x]:=0;
+                SetTile(x,y,0);
             end;
         end;
       end;
