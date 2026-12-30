@@ -86,7 +86,7 @@ var
   {$I Kernal.pas}         //  PASTA/84 Kernal Layer
   {$I Utils.pas}          //  Common Utilities
   {$I FrontEnd.pas}       //  Front End Code
-  {$I Game.pas}           //  Game Code
+  {$I tiledrop.pas}       //  Game Code
 
 
 // *********************************************************************************************************

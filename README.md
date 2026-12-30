@@ -1,5 +1,5 @@
 # Pasta80_Tetris
-A simple Tetris game written in Pascal (originally by Mike Dailly for PASTA/80 on ZX Spectrum Next), adapted for the [IR4(th)](https://github.com/stefanhaustein/IR4th) backend.
+A simple Tetris game written in Pascal by Mike Dailly for PASTA/80 on ZX Spectrum Next, adapted for the [IR4(th)](https://github.com/stefanhaustein/IR4th) backend.
 
 ## Building
 

@@ -42,8 +42,7 @@ begin
   gHasVSync := not (HasSystemTarget(SystemTargetArm64) or
                     HasSystemTarget(SystemTargetCpm) or
                     HasSystemTarget(SystemTargetRv32) or
-                    HasSystemTarget(SystemTargetVirt) or
-                    HasSystemTarget(SystemTargetBc));
+                    HasSystemTarget(SystemTargetVirt));
   gHadKey := false;
 end;
 
