@@ -2,7 +2,7 @@
 //
 //  TileDrop - A simple falling-block game
 //
-//  Original Pascal Tetris Copyright (c) 2026 Mike Dailly
+//  Original PASTA/80 Pascal Version Copyright (c) 2026 Mike Dailly
 //  Adapted and optimized for PASTA/84 (IR4th)
 //
 //  MIT License
