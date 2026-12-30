@@ -57,8 +57,10 @@ var
   // Display & timing state
   gTileColors : array[0..8] of Integer;
   gTextColor  : Integer;
+  gCharW      : Integer;
   gTileW      : Integer;
   gTileH      : Integer;
+  gTextStepX  : Integer;
   gScreenW    : Integer;
   gScreenH    : Integer;
   gOriginX    : Integer;
@@ -101,18 +103,13 @@ begin
   gGameState := state;
 end;
 
-procedure SetMenuOrigin;
+procedure SetOrigin(pixelW, rows, stepX : Integer);
 begin
-  // Centre front-end menu (cols 5..32 = 28 cols, rows 7..25 = 19 rows)
-  gOriginX := ((gScreenW - 28 * gTileW) div (2 * gTileW) - 5) * gTileW;
-  gOriginY := ((gScreenH - 19 * gTileH) div (2 * gTileH) - 7) * gTileH;
-end;
-
-procedure SetGameOrigin;
-begin
-  // Centre game play area + panel (cols 0..19 = 20 cols, rows 0..20 = 21 rows)
-  gOriginX := ((gScreenW - 20 * gTileW) div (2 * gTileW)) * gTileW;
-  gOriginY := ((gScreenH - 21 * gTileH) div (2 * gTileH)) * gTileH;
+  gTextStepX := stepX;
+  gOriginX := ((gScreenW - pixelW) div (2 * gCharW)) * gCharW;
+  gOriginY := ((gScreenH - rows * gTileH) div (2 * gTileH)) * gTileH;
+  if gOriginX < 0 then gOriginX := 0;
+  if gOriginY < 0 then gOriginY := 0;
 end;
 
 procedure CreateTiles;
@@ -120,10 +117,13 @@ begin
   OpenGraph(256, 192, 256);
   gScreenW := GetMaxX + 1;
   gScreenH := GetMaxY + 1;
-  gTileW := TextWidth('A');
+  gCharW := TextWidth('A');
   gTileH := TextHeight('A');
-  if gTileW < 1 then gTileW := 1;
+  if gCharW < 1 then gCharW := 1;
   if gTileH < 1 then gTileH := 1;
+  gTileW := gCharW;
+  if (gTileW = 1) and (gTileH <= 2) then
+    gTileW := 2;
   gHasVSync := GetRefreshRate > 0;
   gPrevJoy := 0;
 
@@ -171,9 +171,9 @@ procedure Print(x, y : byte; const txt : string; clearBg : Boolean);
 var
   px, py, w : Integer;
 begin
-  w := Length(txt) * gTileW;
+  w := Length(txt) * gCharW;
   if w <= 0 then Exit;
-  px := gOriginX + Integer(x) * gTileW;
+  px := gOriginX + Integer(x) * gTextStepX;
   py := gOriginY + Integer(y) * gTileH;
   if clearBg then
   begin
@@ -191,14 +191,14 @@ var
   pad     : Integer;
 begin
   Str(n, s);
-  px := gOriginX + Integer(x) * gTileW;
+  px := gOriginX + Integer(x) * gTextStepX;
   py := gOriginY + Integer(y) * gTileH;
   SetFillStyle(SolidFill, gTileColors[0]);
-  Bar(px, py, px + Integer(width) * gTileW - 1, py + gTileH - 1);
+  Bar(px, py, px + Integer(width) * gCharW - 1, py + gTileH - 1);
   pad := Integer(width) - Length(s);
   if pad < 0 then pad := 0;
   SetColor(gTextColor);
-  OutTextXY(px + pad * gTileW, py, s);
+  OutTextXY(px + pad * gCharW, py, s);
 end;
 
 procedure ReadInput;
@@ -272,23 +272,23 @@ end;
 // *********************************************************************************************************
 procedure DrawStartLevel;
 begin
-  PrintNum(18, 20, 2, gStartLevel);
+  PrintNum(12, 13, 2, gStartLevel);
 end;
 
 procedure DrawMenu;
 begin
-  Print(5, 7, '1  -  START GAME', False);
-  Print(5, 9, '2  -  INCREASE START LEVEL', False);
-  Print(5, 11, '3  -  DECREASE START LEVEL', False);
-  Print(14, 18, 'START LEVEL', False);
+  Print(0, 0, '1  -  START GAME', False);
+  Print(0, 2, '2  -  INCREASE START LEVEL', False);
+  Print(0, 4, '3  -  DECREASE START LEVEL', False);
+  Print(7, 11, 'START LEVEL', False);
   DrawStartLevel;
-  Print(7, 25, 'TILEDROP BY MIKE DAILLY', False);
+  Print(1, 18, 'TILEDROP BY MIKE DAILLY', False);
 end;
 
 procedure FE_Init;
 begin
   CLS;
-  SetMenuOrigin;
+  SetOrigin(26 * gCharW, 19, gCharW);
   DrawMenu;
   SetState(State_FrontEnd);
 end;
@@ -377,7 +377,7 @@ end;
 procedure SetupScreen;
 begin
   CLS;
-  SetGameOrigin;
+  SetOrigin(14 * gTileW + 5 * gCharW, 21, gTileW);
   DrawPlayArea;
   Print(14, 2, 'SCORE', False);
   Print(14, 8, 'LEVEL', False);
@@ -461,38 +461,38 @@ end;
 
 procedure CompressMap;
 var
-  x, y, line, v : byte;
+  x, dst, src : Integer;
+  v           : byte;
 begin
-  line := MAPY - 1;
-  while line > 0 do
+  dst := MAPY - 1;
+  for src := MAPY - 1 downto 0 do
   begin
-    if gCompleteLines[line] = 1 then
+    if gCompleteLines[src] = 0 then
     begin
-      for x := 1 to MAPX - 1 do
-        for y := line - 1 downto 0 do
+      if dst <> src then
+        for x := 1 to MAPX - 1 do
         begin
-          v := gMap[y, x];
-          if gMap[y + 1, x] <> v then
+          v := gMap[src, x];
+          if gMap[dst, x] <> v then
           begin
-            gMap[y + 1, x] := v;
-            DrawTile(x, y + 1, v);
+            gMap[dst, x] := v;
+            DrawTile(x, dst, v);
           end;
         end;
-
-      for y := line - 1 downto 0 do
-        gCompleteLines[y + 1] := gCompleteLines[y];
-      gCompleteLines[0] := 0;
-    end
-    else
-      Dec(line);
+      Dec(dst);
+    end;
   end;
 
-  for x := 1 to MAPX - 1 do
-    if gMap[0, x] <> 0 then
-    begin
-      gMap[0, x] := 0;
-      DrawTile(x, 0, 0);
-    end;
+  while dst >= 0 do
+  begin
+    for x := 1 to MAPX - 1 do
+      if gMap[dst, x] <> 0 then
+      begin
+        gMap[dst, x] := 0;
+        DrawTile(x, dst, 0);
+      end;
+    Dec(dst);
+  end;
 end;
 
 procedure DetectFullLines;
@@ -545,7 +545,10 @@ begin
     for y := 0 to MAPY - 1 do
       if gCompleteLines[y] = 1 then
         for x := 1 to MAPX - 1 do
+        begin
+          gMap[y, x] := 0;
           DrawTile(x, y, 0);
+        end;
     Delay(200);
   end;
 
@@ -641,8 +644,15 @@ begin
 end;
 
 procedure Game_Quit;
+var
+  px, py : Integer;
 begin
-  Print(1, 10, 'GAME  OVER', True);
+  px := gOriginX + gTileW + (10 * gTileW - 10 * gCharW) div 2;
+  py := gOriginY + 10 * gTileH;
+  SetFillStyle(SolidFill, gTileColors[0]);
+  Bar(px, py, px + 10 * gCharW - 1, py + gTileH - 1);
+  SetColor(gTextColor);
+  OutTextXY(px, py, 'GAME  OVER');
   Delay(3000);
   SetState(State_InitFrontEnd);
 end;
