@@ -1,11 +1,507 @@
+// ****************************************************************************************************************
+//
+//  TileDrop - A simple falling-block game
+//
+//  Copyright (c) 2026 Mike Dailly
+//
+//  MIT License
+//
+//  Permission is hereby granted, free of charge, to any person obtaining a copy
+//  of this software and associated documentation files (the "Software"), to deal
+//  in the Software without restriction, including without limitation the rights
+//  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+//  copies of the Software, and to permit persons to whom the Software is
+//  furnished to do so, subject to the following conditions:
+//
+//  The above copyright notice and this permission notice shall be included in all
+//  copies or substantial portions of the Software.
+//
+//  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+//  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+//  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+//  SOFTWARE.
+//
+// ****************************************************************************************************************
+program TileDrop;
+
+{$m 1024}
+
+{$I graph.pas}
+{$I joystick.pas}
+{$I sysutils.pas}
+
+type
+    eState = (State_InitFrontEnd, State_FrontEnd, State_QuitFrontEnd, State_InitGame,State_Game,State_QuitGame );
+
+
+const
+  MAPY = 20;
+  MAPX = 11;
+  BLANK = 0;
+  SOLID = 1;
+  BOX = 2;
+  MAX_BLOCKS = 6;     // 0 to 6
+
+  VK_CAPS   =0;   // half row 1
+  VK_Z      =1;
+  VK_X      =2;
+  VK_C      =3;
+  VK_V      =4;
+
+  VK_A      =5;   // half row 2
+  VK_S      =6;
+  VK_D      =7;
+  VK_F      =8;
+  VK_G      =9;
+
+  VK_Q      =10;    // half row 3
+  VK_W      =11;
+  VK_E      =12;
+  VK_R      =13;
+  VK_T      =14;
+
+  VK_1      =15;    // half row 4
+  VK_2      =16;
+  VK_3      =17;
+  VK_4      =18;
+  VK_5      =19;
+
+  VK_0      =20;    // half row 5
+  VK_9      =21;
+  VK_8      =22;
+  VK_7      =23;
+  VK_6      =24;
+
+  VK_P      =25;    // half row 6
+  VK_O      =26;
+  VK_I      =27;
+  VK_U      =28;
+  VK_Y      =29;
+
+  VK_ENTER  =30;    // half row 7
+  VK_L      =31;
+  VK_K      =32;
+  VK_J      =33;
+  VK_H      =34;
+
+  VK_SPACE  =35;    // half row 8
+  VK_SYM    =36;
+  VK_M      =37;
+  VK_N      =38;
+  VK_B      =39;
+
+
+var 
+  gScreen   : array[0..31,0..39] of byte;                   // Tilemap screen buffer
+  gKeys     : array[0..39] of byte;                         // Keyboard pressed
+
+  gStartLevel : byte;                                       // starting game level  
+  gGameState : eState;                                      // Main loop game state
+
+
+// ****************************************************************************************************************
+//
+// Kernal - PASTA/84 (IR4th) hardware/RTL layer
+//
+// ****************************************************************************************************************
+
+var
+  gTileColors : array[0..8] of Integer;
+  gTextColor  : Integer;
+  gTileW      : Integer;
+  gTileH      : Integer;
+  gOriginX    : Integer;
+  gOriginY    : Integer;
+  gHasVSync   : Boolean;
+  gHadKey     : Boolean;
+
+procedure SetCpuSpeed(speed : byte);
+begin
+end;
+
+procedure SetNextReg(reg, val : byte);
+begin
+  if reg = $2f then
+  begin
+    if val = 0 then
+    begin
+      // Centre front-end menu (cols 5..32 = 28 cols, rows 7..25 = 19 rows)
+      gOriginX := (((GetMaxX + 1) - 28 * gTileW) div (2 * gTileW) - 5) * gTileW;
+      gOriginY := (((GetMaxY + 1) - 19 * gTileH) div (2 * gTileH) - 7) * gTileH;
+    end
+    else
+    begin
+      // Centre game play area + panel (cols 0..19 = 20 cols, rows 0..20 = 21 rows)
+      gOriginX := (((GetMaxX + 1) - 20 * gTileW) div (2 * gTileW)) * gTileW;
+      gOriginY := (((GetMaxY + 1) - 21 * gTileH) div (2 * gTileH)) * gTileH;
+    end;
+  end;
+end;
+
+procedure SetUpIRQs;
+begin
+  gHasVSync := not (HasSystemTarget(SystemTargetArm64) or
+                    HasSystemTarget(SystemTargetCpm) or
+                    HasSystemTarget(SystemTargetRv32) or
+                    HasSystemTarget(SystemTargetVirt));
+  gHadKey := false;
+end;
+
+procedure WaitVBlank;
+begin
+  if gHasVSync then
+    WaitVSync
+  else
+    Delay(20);
+end;
+
+procedure ReadKeyboard;
+var
+  ch  : Char;
+  ext : Byte;
+  joy : Integer;
+begin
+  FillChar(gKeys, SizeOf(gKeys), 0);
+
+  if JoyCount > 0 then
+  begin
+    joy := JoyState(0);
+    if (joy and JoyLeft) <> 0 then gKeys[VK_5] := $FF;
+    if (joy and JoyRight) <> 0 then gKeys[VK_8] := $FF;
+    if (joy and JoyDown) <> 0 then gKeys[VK_6] := $FF;
+    if (joy and (JoyUp or JoyFire)) <> 0 then gKeys[VK_SPACE] := $FF;
+    if (joy and (JoyFire or JoyStart)) <> 0 then gKeys[VK_1] := $FF;
+  end;
+
+  if gHadKey then
+  begin
+    gHadKey := false;
+    Exit;
+  end;
+
+  if KeyPressed then
+  begin
+    ch := ReadKey;
+    if ch = #0 then
+    begin
+      if KeyPressed then
+        ext := Ord(ReadKey)
+      else
+        ext := 0;
+      case ext of
+        $4B: gKeys[VK_5] := $FF;     // Left arrow
+        $4D: gKeys[VK_8] := $FF;     // Right arrow
+        $50: gKeys[VK_6] := $FF;     // Down arrow
+        $48: gKeys[VK_SPACE] := $FF; // Up arrow -> rotate
+      end;
+    end
+    else
+    begin
+      ch := UpCase(ch);
+      case ch of
+        #27, 'Q':
+          begin
+            CloseGraph;
+            Halt;
+          end;
+        '1': gKeys[VK_1] := $FF;
+        '2': gKeys[VK_2] := $FF;
+        '3': gKeys[VK_3] := $FF;
+        '5': gKeys[VK_5] := $FF;
+        '6': gKeys[VK_6] := $FF;
+        '8': gKeys[VK_8] := $FF;
+        'A': gKeys[VK_A] := $FF;
+        'D': gKeys[VK_D] := $FF;
+        'O': gKeys[VK_O] := $FF;
+        'P': gKeys[VK_P] := $FF;
+        'S': gKeys[VK_S] := $FF;
+        'W': gKeys[VK_SPACE] := $FF;
+        'X': gKeys[VK_X] := $FF;
+        'Z': gKeys[VK_Z] := $FF;
+        ' ': gKeys[VK_SPACE] := $FF;
+        #13: gKeys[VK_ENTER] := $FF;
+      end;
+    end;
+    gHadKey := true;
+  end;
+end;
+
+procedure DebugPrint(src : string);
+begin
+end;
+
+procedure DrawTile(x, y, tile, oldTile : byte);
+var
+  px, py : Integer;
+  ch : Char;
+  s : String;
+begin
+  px := gOriginX + Integer(x) * gTileW;
+  py := gOriginY + Integer(y) * gTileH;
+  if (px < 0) or (py < 0) or (px + gTileW > GetMaxX + 1) or (py + gTileH > GetMaxY + 1) then
+    Exit;
+
+  if tile <= 8 then
+  begin
+    SetFillStyle(SolidFill, gTileColors[tile]);
+    Bar(px, py, px + gTileW - 1, py + gTileH - 1);
+  end
+  else
+  begin
+    if (tile >= 9) and (tile <= 18) then
+      ch := Chr(Ord('0') + (tile - 9))
+    else if (tile >= 19) and (tile <= 44) then
+      ch := Chr(Ord('A') + (tile - 19))
+    else if tile = 45 then
+      ch := '-'
+    else
+      ch := ' ';
+
+    if oldTile <> 0 then
+    begin
+      SetFillStyle(SolidFill, gTileColors[0]);
+      Bar(px, py, px + gTileW - 1, py + gTileH - 1);
+    end;
+    SetColor(gTextColor);
+    s := ' ';
+    s[1] := ch;
+    OutTextXY(px, py, s);
+  end;
+end;
+
+procedure SetTile(x, y, tile : byte);
+var
+  oldTile : byte;
+begin
+  oldTile := gScreen[y, x];
+  if oldTile <> tile then
+  begin
+    gScreen[y, x] := tile;
+    DrawTile(x, y, tile, oldTile);
+  end;
+end;
+
+
+// ****************************************************************************************************************
+//
+// Utilities
+//
+// ****************************************************************************************************************
+
+// *********************************************************************************************************
+//	Set Game State
+// *********************************************************************************************************
+procedure SetState( state : eState );
+begin
+  gGameState:=state;
+end;
+
+
+// *********************************************************************************************************
+//	Clear the tilemap screen
+// *********************************************************************************************************
+procedure CLS;
+begin
+  FillChar(gScreen, SizeOf(gScreen), 0);
+  TextBackground(gTileColors[0]);
+  ClrScr;
+end;
+
+// *********************************************************************************************************
+//  	Print text to the screen
+//  	In:  x,y = coordinate
+//      	 txt = text to print. Only numbers and UPPERCASE letters
+// *********************************************************************************************************
+procedure Print(x,y : byte; txt : string);
+var xx,len,i : byte;
+    ch : char;
+begin
+
+  len:=length(txt);
+  for xx:=1 to len do
+  begin
+    i:=0;     // space
+    ch:=txt[xx];   
+    if((ch>='0') and (ch<='9')) then
+      begin
+        i:=(ord(ch)-ord('0'))+9;           // numbers start at 8
+      end
+    else
+    if((ch>='A') and (ch<='Z')) then
+      begin
+        i:=(ord(ch)-ord('A'))+19;          // Letters start at 18
+      end
+    else
+    if ch='-' then
+      i:=45
+    else
+      i:=0;                                // space or unknown
+
+    SetTile(x,y,i);
+    Inc(x);
+
+  end;
+end;
+
+
+// *********************************************************************************************************
+//  	Print text to the screen from right to left (align right)
+//  	In:  x,y	= coordinate
+//         txt	= text to print. Only numbers and UPPERCASE letters
+// *********************************************************************************************************
+procedure PrintLeft(x,y : byte; txt : string);
+var xx,len,i : byte;
+    ch : char;
+begin
+
+  len:=length(txt);
+  for xx:=len downto 1 do
+  begin
+    i:=0;     // space
+    ch:=txt[xx];   
+    if((ch>='0') and (ch<='9')) then
+      begin
+        i:=(ord(ch)-ord('0'))+9;           // numbers start at 8
+      end
+    else
+    if((ch>='A') and (ch<='Z')) then
+      begin
+        i:=(ord(ch)-ord('A'))+19;          // Letters start at 18
+      end
+    else
+    if ch='-' then
+      i:=45
+    else
+      i:=0;                                // space or unknown
+
+    SetTile(x,y,i);
+    Dec(x);
+
+  end;
+end;
+
+
+// *********************************************************************************************************
+//	Create out tileset, and setup the palette
+// *********************************************************************************************************
+procedure CreateTiles;
+begin
+  OpenGraph(256, 192, 256);
+  gTileW := TextWidth('A');
+  gTileH := TextHeight('A');
+  if gTileW < 1 then gTileW := 1;
+  if gTileH < 1 then gTileH := 1;
+
+  // Match tiles.pal RGB333 colors
+  gTileColors[0] := RGBToColor(0, 0, 0);
+  gTileColors[1] := RGBToColor(255, 0, 255);
+  gTileColors[2] := RGBToColor(255, 255, 0);
+  gTileColors[3] := RGBToColor(109, 255, 255);
+  gTileColors[4] := RGBToColor(255, 36, 36);
+  gTileColors[5] := RGBToColor(0, 255, 0);
+  gTileColors[6] := RGBToColor(255, 145, 109);
+  gTileColors[7] := RGBToColor(255, 182, 182);
+  gTileColors[8] := RGBToColor(145, 109, 182);
+  gTextColor := RGBToColor(255, 218, 0);
+  Border(gTileColors[0]);
+end;
+
+
+// ****************************************************************************************************************
+//
+// Front End
+//
+// ****************************************************************************************************************
+
+var
+	gMenuDebounce : boolean;
+
+
+// *********************************************************************************************************
+// Clear and 
+// *********************************************************************************************************
+procedure  DrawMenu;
+var s : string;
+begin
+	Print(5,7,'1  -  START GAME');
+	Print(5,9,'2  -  INCREASE START LEVEL');
+	Print(5,11,'3  -  DECREASE START LEVEL');
+
+	Print(14,18,'START LEVEL');
+
+	Str(gStartLevel,s);
+	PrintLeft(20,20,'  '+s);
+
+	Print(7,25,'TILEDROP BY MIKE DAILLY');
+end;
+
+
+// ****************************************************************************************
+//  Handle the main loop and state changes
+// ****************************************************************************************
+procedure FE_Init;
+begin
+	CLS;
+	SetNextReg($2f,0);		// reset tilemap scrolling
+	SetNextReg($30,0);
+	SetNextReg($31,0);
+	
+	DrawMenu;
+	SetState(State_FrontEnd);
+end;
+
+// ****************************************************************************************
+//  Front End processing
+// ****************************************************************************************
+procedure FE_Process;
+var k1,k2,k3 : byte;
+begin
+	k1 :=gKeys[VK_1];
+	k2 :=gKeys[VK_2];
+	k3 :=gKeys[VK_3];
+
+
+	if ((k1<>0) or (k2<>0) or (k3<>0)) and (gMenuDebounce=false) then
+	begin
+		gMenuDebounce:=true;
+
+		if k1<>0 then
+		begin
+			SetState(State_QuitFrontEnd);
+		end
+		else if k2<>0 then
+		begin
+			if gStartLevel>0 then Dec(gStartLevel);
+			DrawMenu;
+		end
+		else if k3<>0 then
+		begin
+			if gStartLevel<20 then Inc(gStartLevel);
+			DrawMenu;
+		end
+	end
+	else if ((k1=0) and (k2=0) and (k3=0)) then
+	begin
+		gMenuDebounce:=false;
+	end;
+
+end;
+
+// ****************************************************************************************
+//  Quit Front End
+// ****************************************************************************************
+procedure FE_Quit;
+begin
+	SetState(State_InitGame);
+end;
+
+
 // ***********************************************************************************************
 //
 //  Game Processing
-//
-//  Part of the simple Tetris game, Copyright 2026 Mike Dailly
-//
-//  Released under MIT License 
-//  https://opensource.org/license/mit
 //
 // ****************************************************************************************************************
 
@@ -25,7 +521,7 @@ const
 
 var
  	gCompleteLines : array[0..MAPY] of byte;                  	// Mark complete lines	
- 	gMap : array[0..MAPY,0..MAPX] of byte;                    	// Tetris level "Map"
+ 	gMap : array[0..MAPY,0..MAPX] of byte;                    	// Game level "Map"
  	
  	gBlock :  tBLOCK_ARRAY;                                   	// the block we're dropping (y)
  	gRotBlock :  tBLOCK_ARRAY;                                	// rotate block	
@@ -699,3 +1195,57 @@ begin
   	SetState(State_InitFrontEnd);
 end;
 
+
+// *********************************************************************************************************
+// Main Start up
+// *********************************************************************************************************
+begin
+  SetCpuSpeed(3);
+  SetUpIRQs;
+  CreateTiles;
+  Randomize;
+
+
+  SetState(State_InitFrontEnd);
+  while true do
+  begin    
+        WaitVBlank;
+        ReadKeyboard;
+        Random(255);
+        // Do game states
+        Case gGameState of
+
+            State_InitFrontEnd:
+              begin
+                  FE_Init;
+              end;            
+            State_FrontEnd:
+              begin
+                  FE_Process;
+              end;
+            State_QuitFrontEnd:
+              begin
+                  FE_Quit;
+              end;
+
+
+            State_InitGame:
+            begin
+                Game_Init;
+            end;
+            State_Game:
+            begin
+                Game_Process;
+            end;
+            State_QuitGame:
+            begin
+                Game_Quit;
+            end;
+        else            
+            SetState(State_InitFrontEnd);              
+        end;
+
+  end;
+
+
+end.
