@@ -1,4 +1,7 @@
 # TileDrop
+
+> **Archived:** This port has moved into [pasta84](https://github.com/stefanhaustein/pasta84/blob/pasta84/examples/games/tiledrop.pas). This repository is kept as a read-only archive of the porting history from Mike Dailly's original.
+
 A simple falling-block game written in Pascal by Mike Dailly for PASTA/80 on ZX Spectrum Next, adapted for the [IR4(th)](https://github.com/stefanhaustein/IR4th) backend.
 
 ## Building
